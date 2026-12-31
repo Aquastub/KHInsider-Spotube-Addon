@@ -8,8 +8,11 @@ import org.spotube.plugin_interfaces.plugin_apis.audio.AudioAPI
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioAPI_SERVICE_NAME
 import org.spotube.plugin_interfaces.plugin_apis.core.CoreAPI
 import org.spotube.plugin_interfaces.plugin_apis.core.CoreAPI_SERVICE_NAME
+import org.spotube.plugin_interfaces.plugin_apis.metadata.search.MetadataSearchAPI
+import org.spotube.plugin_interfaces.plugin_apis.metadata.search.MetadataSearchAPI_SERVICE_NAME
 import com.aquastub.khinsider.audio.RealAudioAPI
 import com.aquastub.khinsider.core.RealCoreAPI
+import com.aquastub.khinsider.metadata.RealMetadataSearchAPI
 
 private val zipline by lazy { Zipline.get() }
 
@@ -19,4 +22,5 @@ fun main() = runPluginInitialized {
     val httpClient = zipline.take<HttpClientAPI>(HttpClientAPI_SERVICE_NAME)
     zipline.bind<CoreAPI>(CoreAPI_SERVICE_NAME, RealCoreAPI())
     zipline.bind<AudioAPI>(AudioAPI_SERVICE_NAME, RealAudioAPI(httpClient))
+    zipline.bind<MetadataSearchAPI>(MetadataSearchAPI_SERVICE_NAME, RealMetadataSearchAPI(httpClient))
 }

@@ -28,7 +28,14 @@ The build uses Spotube's Kotlin Multiplatform, Zipline, and Spotube Gradle plugi
 - Searches KHInsider soundtrack album pages using a Spotube track title and artist.
 - Supports MP3, FLAC, OGG, and M4A links when those files are publicly exposed by the source page.
 - Provides manual audio-source search through Spotube's audio plugin API.
+- Provides KHInsider soundtrack and track metadata search through Spotube's Metadata Search API.
+- Supports paginated album and track search results.
 - Requires no KHInsider account.
+
+## Metadata limitations
+
+- KHInsider is soundtrack-focused, so artist, playlist, and user search are not provided.
+- Track durations and artwork are not consistently exposed in the public pages; unknown values are left unset or zero.
 
 ## Limitations
 

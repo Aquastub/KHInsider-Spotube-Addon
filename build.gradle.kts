@@ -10,16 +10,16 @@ plugins {
 
 spotubePlugin {
     name = "KHInsider"
-    version = "0.6.0"
+    version = "0.7.0"
     apiVersion = "0.3.0"
-    description = "KHInsider game soundtrack audio source for Spotube."
+    description = "KHInsider game soundtrack metadata search and audio source for Spotube."
     author = "Aquastub"
     contact = "https://github.com/Aquastub/KHInsider-Spotube-Addon"
     repository = "https://github.com/Aquastub/KHInsider-Spotube-Addon"
     bugs = "https://github.com/Aquastub/KHInsider-Spotube-Addon/issues"
     license = "NOASSERTION"
     capabilities = listOf(PluginCapability.NETWORK_REQUESTS)
-    abilities = listOf(PluginAbility.AUDIO)
+    abilities = listOf(PluginAbility.AUDIO, PluginAbility.METADATA)
 }
 
 kotlin {
