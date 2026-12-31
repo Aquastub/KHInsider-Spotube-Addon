@@ -23,7 +23,7 @@ jobs:
         with:
           gradle-version: "9.4.1"
       - name: Build Spotube plugin
-        run: gradle clean packageDevelopmentPlugin
+        run: gradle clean packageDevelopmentPlugin --stacktrace --info
       - name: Upload Spotube plugin
         uses: actions/upload-artifact@v4
         with:
