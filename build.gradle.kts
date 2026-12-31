@@ -10,7 +10,7 @@ plugins {
 
 spotubePlugin {
     name = "KHInsider"
-    version = "0.7.0"
+    version = "0.8.0"
     apiVersion = "0.3.0"
     description = "KHInsider game soundtrack metadata search and audio source for Spotube."
     author = "Aquastub"
