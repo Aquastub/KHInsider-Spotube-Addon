@@ -7,7 +7,10 @@ import type {
 } from "@spotube-app/plugin";
 
 const BASE = "https://downloads.khinsider.com";
-const USER_AGENT = "Mozilla/5.0 (compatible; KHInsiderSpotube/0.3)";
+const USER_AGENT = "Mozilla/5.0 (compatible; KHInsiderSpotube/0.4)";
+const AUDIO_EXTENSIONS = /\\.(mp3|flac|ogg|m4a)(?:[?#]|$)/i;
+
+type HtmlLink = { href: string; label: string };
 
 function decode(value: string): string {
   return value
@@ -16,32 +19,60 @@ function decode(value: string): string {
     .replace(/&quot;/g, '"')
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
-    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)));
+    .replace(/&#(\\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)));
 }
 
 function stripTags(value: string): string {
-  return decode(value.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
+  return decode(value
+    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
+    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\\s+/g, " ")
+    .trim());
 }
 
-function absolute(href: string): string {
-  return new URL(decode(href), BASE).toString();
+function absolute(href: string, base = BASE): string {
+  return new URL(decode(href), base).toString();
 }
 
-function links(html: string): Array<{ href: string; label: string }> {
-  const result: Array<{ href: string; label: string }> = [];
-  const re = /<a\b([^>]*?)href\s*=\s*(["'])(.*?)\2([^>]*)>([\s\S]*?)<\/a>/gi;
-  for (const match of html.matchAll(re)) {
-    const href = decode(match[3].trim());
+function extractLinks(html: string, base = BASE): HtmlLink[] {
+  const found: HtmlLink[] = [];
+  const re = /<a\\b([^>]*?)href\\s*=\\s*(["'])(.*?)\\2([^>]*)>([\\s\\S]*?)<\\/a>/gi;
+  for (const m of html.matchAll(re)) {
+    const href = decode(m[3].trim());
     if (!href || href.startsWith("#") || /^javascript:/i.test(href)) continue;
-    result.push({ href, label: stripTags(match[5]) });
+    try {
+      found.push({ href: absolute(href, base), label: stripTags(m[5]) });
+    } catch {
+      // Ignore malformed URLs.
+    }
   }
-  return result;
+  return found;
 }
 
-function extension(url: string): string | null {
-  return url.match(/\.(mp3|flac|ogg|m4a)(?:[?#]|$)/i)?.[1]?.toLowerCase() ?? null;
+function durationFromRow(row: string): number {
+  const time = stripTags(row).match(/\\b(\\d{1,3}):(\\d{2})\\b/);
+  return time ? (Number(time[1]) * 60 + Number(time[2])) * 1000 : 0;
+}
+
+function score(title: string, target: string): number {
+  const clean = (s: string) => s.toLowerCase().normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, " ").trim();
+  const a = clean(title).split(/\\s+/).filter(Boolean);
+  const b = clean(target).split(/\\s+/).filter(Boolean);
+  if (!a.length || !b.length) return 0;
+  const set = new Set(a);
+  return b.filter((word) => set.has(word)).length / b.length;
+}
+
+async function getHtml(url: string): Promise<string | null> {
+  try {
+    const response = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+    if (!response.ok) return null;
+    return await response.text();
+  } catch {
+    return null;
+  }
 }
 
 export default class AudioSourceEndpoint implements IAudioSourceEndpoint {
@@ -55,61 +86,82 @@ export default class AudioSourceEndpoint implements IAudioSourceEndpoint {
   }
 
   async matches(track: SpotubeTrackObject): Promise<SpotubeAudioSourceMatchObject[]> {
-    const artistNames = track.artists?.map((artist) => artist.name) ?? [];
-    const query = [track.name, ...artistNames].filter(Boolean).join(" ").trim();
+    const artists = track.artists?.map((artist) => artist.name) ?? [];
+    const query = [track.name, ...artists].filter(Boolean).join(" ").trim();
     if (!query) return [];
 
-    const response = await fetch(`${BASE}/search?search=${encodeURIComponent(query)}`, {
-      headers: { "User-Agent": USER_AGENT },
-    });
-    if (!response.ok) return [];
+    const searchUrl = `${BASE}/search?search=${encodeURIComponent(query)}`;
+    const searchHtml = await getHtml(searchUrl);
+    if (!searchHtml) return [];
 
-    const html = await response.text();
-    const found = new Map<string, SpotubeAudioSourceMatchObject>();
-    for (const link of links(html)) {
-      const url = absolute(link.href);
-      if (!/^https:\/\/downloads\.khinsider\.com\/(?:game-soundtracks|album)\//i.test(url)) continue;
-      if (found.has(url)) continue;
-      const title = link.label || decode(url.split("/").pop() ?? "").replace(/[-_]+/g, " ");
-      if (!title) continue;
-      found.set(url, {
-        typeName: "audio_source_match",
-        id: url,
-        title,
-        artists: artistNames,
-        duration: track.durationMs,
-        thumbnail: track.album?.images?.[0]?.url ?? null,
-        externalUri: url,
-      });
+    const albumUrls = [...new Set(extractLinks(searchHtml)
+      .map((link) => link.href)
+      .filter((url) => /^https:\/\/downloads\\.khinsider\\.com\/(?:game-soundtracks|album)\//i.test(url)))].slice(0, 8);
+
+    const matches: SpotubeAudioSourceMatchObject[] = [];
+    const pages = await Promise.all(albumUrls.map(async (url) => ({ url, html: await getHtml(url) })));
+    for (const page of pages) {
+      if (!page.html) continue;
+      const rowRe = /<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi;
+      for (const rowMatch of page.html.matchAll(rowRe)) {
+        const row = rowMatch[1];
+        const trackLink = extractLinks(row, page.url).find((link) =>
+          AUDIO_EXTENSIONS.test(new URL(link.href).pathname) &&
+          new URL(link.href).hostname === "downloads.khinsider.com");
+        if (!trackLink) continue;
+
+        const title = trackLink.label || decode(new URL(trackLink.href).pathname.split("/").pop() ?? "")
+          .replace(/\\.(mp3|flac|ogg|m4a)$/i, "").replace(/^\\d+[. _-]*/, "").replace(/[+_]+/g, " ");
+        if (!title) continue;
+        matches.push({
+          typeName: "audio_source_match",
+          id: trackLink.href,
+          title,
+          artists,
+          duration: durationFromRow(row) || track.durationMs,
+          thumbnail: track.album?.images?.[0]?.url ?? null,
+          externalUri: trackLink.href,
+        });
+      }
     }
-    return [...found.values()].slice(0, 20);
+
+    const unique = new Map<string, SpotubeAudioSourceMatchObject>();
+    for (const match of matches) {
+      if (!unique.has(match.externalUri)) unique.set(match.externalUri, match);
+    }
+    return [...unique.values()]
+      .map((match) => ({ match, relevance: score(match.title, track.name) }))
+      .sort((a, b) => b.relevance - a.relevance)
+      .slice(0, 30)
+      .map(({ match }) => match);
   }
 
   async streams(matched: SpotubeAudioSourceMatchObject): Promise<SpotubeAudioSourceStreamObject[]> {
-    const pageUrl = matched.externalUri;
-    if (!pageUrl.startsWith(BASE + "/")) return [];
+    const trackPage = matched.externalUri;
+    if (!trackPage.startsWith(BASE + "/") || !AUDIO_EXTENSIONS.test(new URL(trackPage).pathname)) return [];
 
-    const response = await fetch(pageUrl, { headers: { "User-Agent": USER_AGENT } });
-    if (!response.ok) return [];
+    const html = await getHtml(trackPage);
+    if (!html) return [];
 
-    const html = await response.text();
-    const found = new Map<string, SpotubeAudioSourceStreamObject>();
-    for (const link of links(html)) {
-      const url = absolute(link.href);
-      const ext = extension(url);
-      if (!ext || !url.startsWith("https://")) continue;
-      const lossless = ext === "flac";
-      found.set(url, {
+    const streams: SpotubeAudioSourceStreamObject[] = [];
+    for (const link of extractLinks(html, trackPage)) {
+      const url = link.href;
+      const ext = url.match(AUDIO_EXTENSIONS)?.[1]?.toLowerCase();
+      if (!ext || !/^https:/.test(url)) continue;
+      const host = new URL(url).hostname;
+      if (!["lambda.vgmtreasurechest.com", "downloads.khinsider.com"].includes(host)) continue;
+
+      streams.push({
         typeName: "audio_source_stream",
         url,
         container: ext,
-        type: lossless ? "lossless" : "lossy",
+        type: ext === "flac" ? "lossless" : "lossy",
         codec: ext === "m4a" ? "aac" : ext,
         bitrate: null,
         bitDepth: null,
         sampleRate: null,
       });
     }
-    return [...found.values()];
+    return [...new Map(streams.map((stream) => [stream.url, stream])).values()];
   }
 }
