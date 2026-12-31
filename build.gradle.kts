@@ -17,6 +17,7 @@ spotubePlugin {
     contact = "https://github.com/Aquastub/KHInsider-Spotube-Addon"
     repository = "https://github.com/Aquastub/KHInsider-Spotube-Addon"
     bugs = "https://github.com/Aquastub/KHInsider-Spotube-Addon/issues"
+    license = "NOASSERTION"
     capabilities = listOf(PluginCapability.NETWORK_REQUESTS)
     abilities = listOf(PluginAbility.AUDIO)
 }
