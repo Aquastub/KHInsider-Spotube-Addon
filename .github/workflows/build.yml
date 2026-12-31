@@ -23,10 +23,17 @@ jobs:
         with:
           gradle-version: "9.4.1"
       - name: Build Spotube plugin
-        run: gradle clean packageDevelopmentPlugin --stacktrace --info
+        run: gradle clean packageDevelopmentPlugin packageProductionPlugin --stacktrace --info
+      - name: Verify plugin packages
+        run: |
+          set -euo pipefail
+          echo "Generated plugin packages:"
+          find build/distributions -maxdepth 1 -type f -name '*.smplug' -print
+          count=$(find build/distributions -maxdepth 1 -type f -name '*.smplug' | wc -l)
+          test "$count" -ge 2
       - name: Upload Spotube plugin
         uses: actions/upload-artifact@v4
         with:
-          name: KHInsider-Spotube-6
+          name: KHInsider-Spotube-6-development-and-production
           path: build/distributions/*.smplug
           if-no-files-found: error
