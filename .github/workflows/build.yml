@@ -1,29 +1,32 @@
-name: Build KHInsider Spotube plugin
+name: Build KHInsider Spotube 6 plugin
+
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
-    branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-java@v4
         with:
-          version: 10.20.0
-      - uses: actions/setup-node@v4
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          node-version: 22
-      - name: Install dependencies
-        run: pnpm install
-      - name: Build plugin
-        run: pnpm build
-      - name: Upload plugin
+          gradle-version: "9.4.1"
+      - name: Build Spotube plugin
+        run: gradle clean packageDevelopmentPlugin
+      - name: Upload Spotube plugin
         uses: actions/upload-artifact@v4
         with:
-          name: KHInsider-Spotube
-          path: build/KHInsider.smplug
+          name: KHInsider-Spotube-6
+          path: build/distributions/*.smplug
+          if-no-files-found: error
