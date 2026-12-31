@@ -1,13 +1,20 @@
 {
-  "version": "0.3.1",
+  "version": "0.4.0",
   "name": "KHInsider",
   "author": "Aquastub",
   "description": "KHInsider game soundtrack audio source for Spotube.",
   "entryPoint": "KHInsiderPlugin",
-  "apis": ["webview"],
-  "abilities": ["audioSource"],
+  "apis": [
+    "webview"
+  ],
+  "abilities": [
+    "audioSource",
+    "metadata"
+  ],
   "apiVersion": "0.2.0",
-  "capabilities": ["network_requests"],
+  "capabilities": [
+    "network_requests"
+  ],
   "contact": "https://github.com/Aquastub/KHInsider-Spotube-Addon",
   "bugs": "https://github.com/Aquastub/KHInsider-Spotube-Addon/issues",
   "license": "Unspecified",
