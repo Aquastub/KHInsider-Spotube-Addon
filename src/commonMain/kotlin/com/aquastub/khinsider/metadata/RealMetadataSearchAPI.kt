@@ -15,7 +15,7 @@ import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 
 private const val BASE_URL = "https://downloads.khinsider.com"
 private const val USER_AGENT = "Mozilla/5.0 (compatible; KHInsiderSpotube/0.8)"
-private val AUDIO_FILE = Regex("""\\.(mp3|flac|ogg|m4a)(?:[?#]|$)""", RegexOption.IGNORE_CASE)
+private val AUDIO_FILE = Regex("""\.(mp3|flac|ogg|m4a)(?:[?#]|$)""", RegexOption.IGNORE_CASE)
 
 private data class Link(val url: String, val text: String)
 private data class AlbumPage(
@@ -87,7 +87,7 @@ class RealMetadataSearchAPI(private val http: HttpClientAPI) : MetadataSearchAPI
 
         return urls.mapNotNull { url ->
             val page = getText(url) ?: return@mapNotNull null
-            val title = Regex("""<title[^>]*>([\\s\\S]*?)</title>""", RegexOption.IGNORE_CASE)
+            val title = Regex("""<title[^>]*>([\s\S]*?)</title>""", RegexOption.IGNORE_CASE)
                 .find(page)?.groupValues?.get(1)?.let(::clean)
                 ?.substringBefore(" | ")?.substringBefore(" - KHInsider")
                 ?.takeIf { it.isNotBlank() }
@@ -101,7 +101,7 @@ class RealMetadataSearchAPI(private val http: HttpClientAPI) : MetadataSearchAPI
             val description = infoFields["Description"]?.takeIf { it.isNotBlank() }
                 ?: extractDescription(page)
             val releaseDate = infoFields["Year"]?.takeIf { it.isNotBlank() }
-                ?: Regex("""Year:\\s*(\\d{4})""", RegexOption.IGNORE_CASE)
+                ?: Regex("""Year:\s*(\d{4})""", RegexOption.IGNORE_CASE)
                     .find(clean(page))?.groupValues?.get(1)
             val artists = extractArtists(description).map { name ->
                 MetadataArtist.Basic(
@@ -113,7 +113,7 @@ class RealMetadataSearchAPI(private val http: HttpClientAPI) : MetadataSearchAPI
             }
             val artwork = extractArtwork(page, url)
 
-            val rows = Regex("""<tr\\b[^>]*>([\\s\\S]*?)</tr>""", RegexOption.IGNORE_CASE)
+            val rows = Regex("""<tr\b[^>]*>([\s\S]*?)</tr>""", RegexOption.IGNORE_CASE)
             val parsedTracks = rows.findAll(page).mapNotNull { rowMatch ->
                 val row = rowMatch.groupValues[1]
                 val file = links(row, url).firstOrNull { AUDIO_FILE.containsMatchIn(it.url) }
@@ -125,12 +125,12 @@ class RealMetadataSearchAPI(private val http: HttpClientAPI) : MetadataSearchAPI
                 if (trackTitle.isBlank()) return@mapNotNull null
 
                 val rowText = clean(row)
-                val durationMs = Regex("""(?<!\\d)(\\d{1,3}):(\\d{2})(?!\\d)""")
+                val durationMs = Regex("""(?<!\d)(\d{1,3}):(\d{2})(?!\d)""")
                     .find(rowText)?.let {
                         (it.groupValues[1].toLong() * 60L + it.groupValues[2].toLong()) * 1000L
                     } ?: 0L
 
-                val cells = Regex("""<td\\b[^>]*>([\\s\\S]*?)</td>""", RegexOption.IGNORE_CASE)
+                val cells = Regex("""<td\b[^>]*>([\s\S]*?)</td>""", RegexOption.IGNORE_CASE)
                     .findAll(row).map { clean(it.groupValues[1]) }.toList()
                 val titleCellIndex = cells.indexOfFirst { it.contains(trackTitle, ignoreCase = true) }
                 val numberCells = if (titleCellIndex > 0) {
@@ -138,7 +138,7 @@ class RealMetadataSearchAPI(private val http: HttpClientAPI) : MetadataSearchAPI
                 } else emptyList()
                 val discNumber = numberCells.getOrNull(numberCells.size - 2)
                 val trackNumber = numberCells.lastOrNull()
-                    ?: Regex("""^(\\d+)""").find(filename)?.groupValues?.get(1)?.toIntOrNull()
+                    ?: Regex("""^(\d+)""").find(filename)?.groupValues?.get(1)?.toIntOrNull()
 
                 val detailedAlbum = MetadataAlbum.Detailed(
                     releaseDate = releaseDate,
@@ -206,8 +206,8 @@ class RealMetadataSearchAPI(private val http: HttpClientAPI) : MetadataSearchAPI
         val fields = mutableMapOf<String, String>()
         var activeKey: String? = null
         val description = mutableListOf<String>()
-        for (line in text.removePrefix("\\uFEFF").lines()) {
-            val match = Regex("""^([A-Za-z][A-Za-z ]*):\\s*(.*)$""").matchEntire(line.trim())
+        for (line in text.removePrefix("\uFEFF").lines()) {
+            val match = Regex("""^([A-Za-z][A-Za-z ]*):\s*(.*)$""").matchEntire(line.trim())
             if (match != null) {
                 activeKey = match.groupValues[1].trim()
                 fields[activeKey] = match.groupValues[2].trim()
@@ -221,7 +221,7 @@ class RealMetadataSearchAPI(private val http: HttpClientAPI) : MetadataSearchAPI
 
     private fun extractDescription(html: String): String? {
         val section = Regex(
-            """<h[1-6][^>]*>\\s*Description\\s*</h[1-6]>([\\s\\S]*?)(?:<h[1-6]|</body>)""",
+            """<h[1-6][^>]*>\s*Description\s*</h[1-6]>([\s\S]*?)(?:<h[1-6]|</body>)""",
             RegexOption.IGNORE_CASE,
         ).find(html)?.groupValues?.get(1)
         return section?.let(::clean)?.takeIf { it.isNotBlank() }
@@ -230,25 +230,25 @@ class RealMetadataSearchAPI(private val http: HttpClientAPI) : MetadataSearchAPI
     private fun extractArtists(description: String?): List<String> {
         if (description.isNullOrBlank()) return emptyList()
         val match = Regex(
-            """(?:composed\\s+by|music\\s+by|artist(?:s)?\\s*[:=-]?|\\bby)\\s+([^.!?\\n]+)""",
+            """(?:composed\s+by|music\s+by|artist(?:s)?\s*[:=-]?|\bby)\s+([^.!?\n]+)""",
             RegexOption.IGNORE_CASE,
         ).find(description) ?: return emptyList()
         val name = match.groupValues[1]
-            .replace(Regex("""\\s*[+|,;].*$"""), "")
-            .replace(Regex("""\\s+\\d{4}$"""), "")
+            .replace(Regex("""\s*[+|,;].*$"""), "")
+            .replace(Regex("""\s+\d{4}$"""), "")
             .trim()
         return if (name.isBlank() || name.length > 80) emptyList() else listOf(name)
     }
 
     private fun extractArtwork(html: String, base: String): List<Thumbnail> {
-        val metaTag = Regex("""<meta\\b[^>]*>""", RegexOption.IGNORE_CASE)
+        val metaTag = Regex("""<meta\b[^>]*>""", RegexOption.IGNORE_CASE)
             .findAll(html).firstOrNull { it.value.contains("og:image", ignoreCase = true) }?.value
         val metaImage = metaTag?.let {
             Regex("""content=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
                 .find(it)?.groupValues?.get(1)
         }
         val imageSource = metaImage ?: Regex(
-            """<img\\b[^>]*(?:src|data-src)=["']([^"']+)["'][^>]*>""",
+            """<img\b[^>]*(?:src|data-src)=["']([^"']+)["'][^>]*>""",
             RegexOption.IGNORE_CASE,
         ).findAll(html).mapNotNull { it.groupValues.getOrNull(1) }
             .firstOrNull { it.contains("album", true) || it.contains("cover", true) }
@@ -260,15 +260,15 @@ class RealMetadataSearchAPI(private val http: HttpClientAPI) : MetadataSearchAPI
 
     private fun filenameTitle(filename: String): String =
         decode(filename)
-            .replace(Regex("""\\.(mp3|flac|ogg|m4a)$""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""^\\d+[._ -]*"""), "")
+            .replace(Regex("""\.(mp3|flac|ogg|m4a)$""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""^\d+[._ -]*"""), "")
             .replace('_', ' ')
             .replace('+', ' ')
             .trim()
 
     private fun links(html: String, base: String): List<Link> {
         val pattern = Regex(
-            """<a\\b[^>]*?href\\s*=\\s*["']([^"']+)["'][^>]*>([\\s\\S]*?)</a>""",
+            """<a\b[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)</a>""",
             RegexOption.IGNORE_CASE,
         )
         return pattern.findAll(html).mapNotNull { match ->
@@ -294,10 +294,10 @@ class RealMetadataSearchAPI(private val http: HttpClientAPI) : MetadataSearchAPI
     }
 
     private fun isImageUrl(url: String): Boolean =
-        Regex("""\\.(png|jpe?g|webp)(?:[?#]|$)""", RegexOption.IGNORE_CASE).containsMatchIn(url)
+        Regex("""\.(png|jpe?g|webp)(?:[?#]|$)""", RegexOption.IGNORE_CASE).containsMatchIn(url)
 
     private fun clean(value: String): String = decode(value.replace(Regex("""<[^>]*>"""), " "))
-        .replace(Regex("""\\s+"""), " ").trim()
+        .replace(Regex("""\s+"""), " ").trim()
 
     private fun decode(value: String): String = value
         .replace("&amp;", "&").replace("&quot;", "\"")
