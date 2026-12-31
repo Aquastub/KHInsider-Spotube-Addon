@@ -1,19 +1,23 @@
 # KHInsider Spotube Addon
 
-An experimental Spotube audio-source plugin for publicly accessible KHInsider soundtrack pages.
-
-## Status
-
-The Kotlin Multiplatform/Zipline port is in progress. The local source archive is a preliminary implementation and has not yet been compiled or tested in Spotube.
-
-## Planned features
-
-- Search public KHInsider soundtrack listings.
-- Resolve publicly accessible FLAC and MP3 (plus other advertised audio formats) links.
-- Integrate as a Spotube audio source using the current Kotlin/Zipline plugin API.
-
-The addon will not bypass login, download gates, or other access restrictions.
+An experimental Spotube audio-source plugin that searches KHInsider game soundtrack pages and resolves publicly accessible audio links.
 
 ## Build
 
-The Gradle project and CI workflow will be added as the port is validated. Do not treat this repository as an installable plugin yet.
+Requires Node.js 22 and pnpm 10.20.
+
+```sh
+pnpm install
+pnpm build
+```
+
+The build output is `build/KHInsider.smplug`.
+
+## Scope and limitations
+
+- Searches KHInsider using track title and artist names.
+- Looks for publicly linked MP3, FLAC, OGG, and M4A files on matched pages.
+- Does not bypass login, payment, regional, anti-bot, or other access restrictions.
+- KHInsider markup and Spotube's plugin SDK can change. Verify the Actions build and test playback in Spotube before treating a release as stable.
+
+This project is community-maintained and is not affiliated with KHInsider or Spotube.
