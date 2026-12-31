@@ -8,7 +8,7 @@ import type {
 
 const BASE = "https://downloads.khinsider.com";
 const USER_AGENT = "Mozilla/5.0 (compatible; KHInsiderSpotube/0.4)";
-const AUDIO_EXTENSIONS = /\\.(mp3|flac|ogg|m4a)(?:[?#]|$)/i;
+const AUDIO_EXTENSIONS = /\.(mp3|flac|ogg|m4a)(?:[?#]|$)/i;
 
 type HtmlLink = { href: string; label: string };
 
@@ -19,15 +19,15 @@ function decode(value: string): string {
     .replace(/&quot;/g, '"')
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
-    .replace(/&#(\\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)));
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)));
 }
 
 function stripTags(value: string): string {
   return decode(value
-    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
-    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]*>/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim());
 }
 
@@ -37,7 +37,7 @@ function absolute(href: string, base = BASE): string {
 
 function extractLinks(html: string, base = BASE): HtmlLink[] {
   const found: HtmlLink[] = [];
-  const re = /<a\\b([^>]*?)href\\s*=\\s*(["'])(.*?)\\2([^>]*)>([\\s\\S]*?)<\\/a>/gi;
+  const re = /<a\b([^>]*?)href\s*=\s*(["'])(.*?)\2([^>]*)>([\s\S]*?)<\/a>/gi;
   for (const m of html.matchAll(re)) {
     const href = decode(m[3].trim());
     if (!href || href.startsWith("#") || /^javascript:/i.test(href)) continue;
@@ -51,15 +51,15 @@ function extractLinks(html: string, base = BASE): HtmlLink[] {
 }
 
 function durationFromRow(row: string): number {
-  const time = stripTags(row).match(/\\b(\\d{1,3}):(\\d{2})\\b/);
+  const time = stripTags(row).match(/\b(\d{1,3}):(\d{2})\b/);
   return time ? (Number(time[1]) * 60 + Number(time[2])) * 1000 : 0;
 }
 
 function score(title: string, target: string): number {
   const clean = (s: string) => s.toLowerCase().normalize("NFKD")
     .replace(/[^a-z0-9]+/g, " ").trim();
-  const a = clean(title).split(/\\s+/).filter(Boolean);
-  const b = clean(target).split(/\\s+/).filter(Boolean);
+  const a = clean(title).split(/\s+/).filter(Boolean);
+  const b = clean(target).split(/\s+/).filter(Boolean);
   if (!a.length || !b.length) return 0;
   const set = new Set(a);
   return b.filter((word) => set.has(word)).length / b.length;
@@ -96,13 +96,13 @@ export default class AudioSourceEndpoint implements IAudioSourceEndpoint {
 
     const albumUrls = [...new Set(extractLinks(searchHtml)
       .map((link) => link.href)
-      .filter((url) => /^https:\/\/downloads\\.khinsider\\.com\/(?:game-soundtracks|album)\//i.test(url)))].slice(0, 8);
+      .filter((url) => /^https:\/\/downloads\.khinsider\.com\/(?:game-soundtracks|album)\//i.test(url)))].slice(0, 8);
 
     const matches: SpotubeAudioSourceMatchObject[] = [];
     const pages = await Promise.all(albumUrls.map(async (url) => ({ url, html: await getHtml(url) })));
     for (const page of pages) {
       if (!page.html) continue;
-      const rowRe = /<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi;
+      const rowRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
       for (const rowMatch of page.html.matchAll(rowRe)) {
         const row = rowMatch[1];
         const trackLink = extractLinks(row, page.url).find((link) =>
@@ -111,7 +111,7 @@ export default class AudioSourceEndpoint implements IAudioSourceEndpoint {
         if (!trackLink) continue;
 
         const title = trackLink.label || decode(new URL(trackLink.href).pathname.split("/").pop() ?? "")
-          .replace(/\\.(mp3|flac|ogg|m4a)$/i, "").replace(/^\\d+[. _-]*/, "").replace(/[+_]+/g, " ");
+          .replace(/\.(mp3|flac|ogg|m4a)$/i, "").replace(/^\d+[. _-]*/, "").replace(/[+_]+/g, " ");
         if (!title) continue;
         matches.push({
           typeName: "audio_source_match",
