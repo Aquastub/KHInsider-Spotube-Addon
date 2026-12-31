@@ -1,0 +1,19 @@
+[versions]
+kotlin = "2.3.0"
+coroutines = "1.11.0"
+spotube-gradle = "0.4.0"
+spotube-plugin-interfaces = "0.3.0"
+zipline = "1.28.0"
+semver = "2.1.0"
+
+[libraries]
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+spotube-plugin-interfaces = { module = "org.spotube.spotube:plugin_interfaces", version.ref = "spotube-plugin-interfaces" }
+zipline-core = { module = "app.cash.zipline:zipline", version.ref = "zipline" }
+semver = { module = "net.swiftzer.semver:semver", version.ref = "semver" }
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+zipline-gradle-plugin = { id = "app.cash.zipline", version.ref = "zipline" }
+spotube-gradle = { id = "org.spotube.gradle-plugin", version.ref = "spotube-gradle" }
