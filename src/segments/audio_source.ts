@@ -137,21 +137,15 @@ export default class AudioSourceEndpoint implements IAudioSourceEndpoint {
   }
 
   async streams(matched: SpotubeAudioSourceMatchObject): Promise<SpotubeAudioSourceStreamObject[]> {
-    const trackPage = matched.externalUri;
-    if (!trackPage.startsWith(BASE + "/") || !AUDIO_EXTENSIONS.test(new URL(trackPage).pathname)) return [];
+    const trackUrl = matched.externalUri;
+    let parsed: URL;
+    try { parsed = new URL(trackUrl); } catch { return []; }
+    if (parsed.protocol !== "https:" || !["downloads.khinsider.com", "vgmtreasurechest.com", "lambda.vgmtreasurechest.com"].includes(parsed.hostname)) return [];
 
-    const html = await getHtml(trackPage);
-    if (!html) return [];
-
-    const streams: SpotubeAudioSourceStreamObject[] = [];
-    for (const link of extractLinks(html, trackPage)) {
-      const url = link.href;
-      const ext = url.match(AUDIO_EXTENSIONS)?.[1]?.toLowerCase();
-      if (!ext || !/^https:/.test(url)) continue;
-      const host = new URL(url).hostname;
-      if (!["lambda.vgmtreasurechest.com", "downloads.khinsider.com"].includes(host)) continue;
-
-      streams.push({
+    const makeStream = (url: string): SpotubeAudioSourceStreamObject | null => {
+      const ext = new URL(url).pathname.match(AUDIO_EXTENSIONS)?.[1]?.toLowerCase();
+      if (!ext) return null;
+      return {
         typeName: "audio_source_stream",
         url,
         container: ext,
@@ -160,8 +154,20 @@ export default class AudioSourceEndpoint implements IAudioSourceEndpoint {
         bitrate: null,
         bitDepth: null,
         sampleRate: null,
-      });
+      };
+    };
+
+    // Album parsing can provide a direct media URL. Do not fetch audio bytes as HTML.
+    if (AUDIO_EXTENSIONS.test(parsed.pathname)) {
+      const direct = makeStream(trackUrl);
+      return direct ? [direct] : [];
     }
+
+    const html = await getHtml(trackUrl);
+    if (!html) return [];
+    const streams = extractLinks(html, trackUrl)
+      .map((link) => makeStream(link.href))
+      .filter((stream): stream is SpotubeAudioSourceStreamObject => stream !== null);
     return [...new Map(streams.map((stream) => [stream.url, stream])).values()];
   }
 }
