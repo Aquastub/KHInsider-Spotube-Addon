@@ -1,5 +1,3 @@
-rootProject.name = "KHInsider-Spotube-Addon"
-
 pluginManagement {
     repositories {
         gradlePluginPortal()
@@ -14,3 +12,5 @@ dependencyResolutionManagement {
         google()
     }
 }
+
+rootProject.name = "KHInsider-Spotube-Addon"
