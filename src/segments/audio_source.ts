@@ -33,7 +33,7 @@ export default class AudioSourceEndpoint implements IAudioSourceEndpoint {
     if (!response.ok) return [];
     const html = await response.text();
     const found = new Map<string, SpotubeAudioSourceMatchObject>();
-    const re = /<a\\b[^>]*href=["']([^"']*(?:game-soundtracks|album)[^"']*)["'][^>]*>([\\s\\S]*?)<\\/a>/gi;
+    const re = /<a\b[^>]*href=["']([^"']*(?:game-soundtracks|album)[^"']*)["'][^>]*>([\s\\S]*?)<\/a>/gi;
     for (const m of html.matchAll(re)) {
       const url = absolute(m[1]);
       if (found.has(url)) continue;
@@ -55,10 +55,10 @@ export default class AudioSourceEndpoint implements IAudioSourceEndpoint {
     if (!response.ok) return [];
     const html = await response.text();
     const streams: SpotubeAudioSourceStreamObject[] = [];
-    const re = /<a\\b[^>]*href=["']([^"']+\\.(?:mp3|flac|ogg|m4a)(?:\\?[^"']*)?)["'][^>]*>/gi;
+    const re = /<a\b[^>]*href=["']([^"']+\.(?:mp3|flac|ogg|m4a)(?:\?[^"']*)?)["'][^>]*>/gi;
     for (const m of html.matchAll(re)) {
       const url = absolute(m[1]);
-      const ext = (url.match(/\\.(mp3|flac|ogg|m4a)(?:\\?|$)/i)?.[1] ?? "mp3").toLowerCase();
+      const ext = (url.match(/\.(mp3|flac|ogg|m4a)(?:\?|$)/i)?.[1] ?? "mp3").toLowerCase();
       streams.push({ url, container: ext, type: "audio" } as unknown as SpotubeAudioSourceStreamObject);
     }
     return streams;
